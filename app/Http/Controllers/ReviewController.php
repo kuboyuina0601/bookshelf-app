@@ -2,29 +2,66 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreReviewRequest;
+use App\Http\Requests\UpdateReviewRequest;
+use App\Models\Book;
+use App\Models\Review;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+
 class ReviewController extends Controller
 {
-    /** 後続のIssueで実装する。 */
-    public function store(): never
+    public function store(StoreReviewRequest $request, Book $book): RedirectResponse
     {
-        abort(404);
+        try {
+            Review::create([
+                'user_id' => $request->user()->id,
+                'book_id' => $book->id,
+                'rating' => (int) $request->validated('rating'),
+                'comment' => $request->validated('comment'),
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->duplicateReviewResponse($exception);
+        }
+
+        return redirect()->route('books.show', $book)->with('success', 'レビューを投稿しました。');
     }
 
-    /** 後続のIssueで実装する。 */
-    public function edit(): never
+    public function edit(Review $review): View
     {
-        abort(404);
+        $this->authorize('update', $review);
+        $review->load('book');
+
+        return view('reviews.edit', compact('review'));
     }
 
-    /** 後続のIssueで実装する。 */
-    public function update(): never
+    public function update(UpdateReviewRequest $request, Review $review): RedirectResponse
     {
-        abort(404);
+        $this->authorize('update', $review);
+        $review->update([
+            'rating' => (int) $request->validated('rating'),
+            'comment' => $request->validated('comment'),
+        ]);
+
+        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
     }
 
-    /** 後続のIssueで実装する。 */
-    public function destroy(): never
+    public function destroy(Review $review): RedirectResponse
     {
-        abort(404);
+        $this->authorize('delete', $review);
+        $bookId = $review->book_id;
+        $review->delete();
+
+        return redirect()->route('books.show', $bookId)->with('success', 'レビューを削除しました。');
+    }
+
+    private function duplicateReviewResponse(UniqueConstraintViolationException $exception): RedirectResponse
+    {
+        if (! str_contains($exception->getMessage(), 'reviews_user_id_book_id_unique')) {
+            throw $exception;
+        }
+
+        return back()->withInput()->withErrors(['rating' => 'この書籍にはすでにレビューを投稿しています。']);
     }
 }
