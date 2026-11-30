@@ -6,8 +6,8 @@ use App\Http\Requests\StoreGenreRequest;
 use App\Http\Requests\UpdateGenreRequest;
 use App\Models\Genre;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class GenreController extends Controller
@@ -28,19 +28,14 @@ class GenreController extends Controller
     {
         try {
             Genre::create($request->validated());
-        } catch (QueryException $exception) {
-            // MySQL のエラーメッセージに含まれるインデックス名で、どの一意制約かを判定する
-            if (! str_contains($exception->getMessage(), 'genres_name_unique')) {
-                throw $exception;
-            }
-
-            return back()->withInput()->withErrors(['name' => 'このジャンル名はすでに登録されています。']);
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->duplicateNameResponse($exception);
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを登録しました。');
     }
 
-    public function show(Request $request, Genre $genre): View
+    public function show(Genre $genre): View
     {
         $books = $genre->books()->with('genres')->orderBy('books.id')->paginate(10);
 
@@ -60,13 +55,8 @@ class GenreController extends Controller
     {
         try {
             $genre->update($request->validated());
-        } catch (QueryException $exception) {
-            // MySQL のエラーメッセージに含まれるインデックス名で、どの一意制約かを判定する
-            if (! str_contains($exception->getMessage(), 'genres_name_unique')) {
-                throw $exception;
-            }
-
-            return back()->withInput()->withErrors(['name' => 'このジャンル名はすでに登録されています。']);
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->duplicateNameResponse($exception);
         }
 
         return redirect()->route('genres.show', $genre);
@@ -89,5 +79,18 @@ class GenreController extends Controller
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを削除しました。');
+    }
+
+    /**
+     * 検証後に同じジャンル名が登録された場合は、名前の重複エラーとして入力画面へ戻す。
+     */
+    private function duplicateNameResponse(UniqueConstraintViolationException $exception): RedirectResponse
+    {
+        // MySQL のエラーメッセージに含まれるインデックス名で、どの一意制約かを判定する
+        if (! str_contains($exception->getMessage(), 'genres_name_unique')) {
+            throw $exception;
+        }
+
+        return back()->withInput()->withErrors(['name' => (new StoreGenreRequest)->messages()['name.unique']]);
     }
 }
