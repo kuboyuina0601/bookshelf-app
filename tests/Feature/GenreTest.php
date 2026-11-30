@@ -30,7 +30,9 @@ class GenreTest extends TestCase
     {
         $first = Genre::create(['name' => '小説']);
         $second = Genre::create(['name' => '歴史']);
-        Book::factory()->count(2)->create()->each(fn (Book $book) => $book->genres()->attach($first));
+        Book::factory()->count(2)->create()->each(function (Book $book) use ($first): void {
+            $book->genres()->attach($first);
+        });
 
         $this->actingAs(User::factory()->create())->get(route('genres.index'))
             ->assertOk()
@@ -110,7 +112,7 @@ class GenreTest extends TestCase
         $user = User::factory()->create();
         $genre = Genre::create(['name' => '技術書']);
         $other = Genre::create(['name' => '料理']);
-        $books = collect(range(1, 11))->map(function (int $number) use ($genre) {
+        $books = collect(range(1, 11))->map(function (int $number) use ($genre): Book {
             $book = Book::factory()->create(['title' => sprintf('技術書籍%02d', $number)]);
             $book->genres()->attach($genre);
 

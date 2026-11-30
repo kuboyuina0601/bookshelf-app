@@ -10,7 +10,7 @@ class UpdateGenreRequest extends StoreGenreRequest
     {
         $rules = parent::rules();
         $rules['name'] = array_map(
-            fn ($rule) => $rule === 'unique:genres,name' ? Rule::unique('genres', 'name')->ignore($this->route('genre')) : $rule,
+            fn (mixed $rule): mixed => $rule === 'unique:genres,name' ? Rule::unique('genres', 'name')->ignore($this->route('genre')) : $rule,
             $rules['name'],
         );
 
