@@ -171,6 +171,36 @@ class BookTest extends TestCase
         $this->get('/books/999999')->assertNotFound()->assertSee('ページが見つかりません');
     }
 
+    public function test_genre_deleted_after_validation_returns_a_genre_error_instead_of_a_server_error(): void
+    {
+        $user = User::factory()->create();
+        $book = Book::factory()->for($user)->create();
+        $genre = Genre::factory()->create();
+
+        // 入力チェックの後、ジャンルを紐付ける前に、別の利用者がジャンルを削除した状況を再現する
+        Book::saved(function () use (&$genre): void {
+            Genre::whereKey($genre->id)->delete();
+        });
+
+        try {
+            $this->actingAs($user)->from(route('books.create'))
+                ->post('/books', $this->validBookData([$genre->id]))
+                ->assertRedirect(route('books.create'))
+                ->assertSessionHasErrors(['genres' => '選択されたジャンルは存在しません。']);
+            $this->assertDatabaseCount('books', 1);
+
+            $genre = Genre::factory()->create();
+
+            $this->actingAs($user)->from(route('books.edit', $book))
+                ->put(route('books.update', $book), $this->validBookData([$genre->id], ['isbn' => $book->isbn, 'title' => '変更後のタイトル']))
+                ->assertRedirect(route('books.edit', $book))
+                ->assertSessionHasErrors(['genres' => '選択されたジャンルは存在しません。']);
+            $this->assertNotSame('変更後のタイトル', $book->fresh()->title);
+        } finally {
+            Book::flushEventListeners();
+        }
+    }
+
     private function validBookData(array $genreIds, array $overrides = []): array
     {
         return array_replace([

@@ -6,6 +6,7 @@ use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,12 +39,14 @@ class BookController extends Controller
     public function store(StoreBookRequest $request): RedirectResponse
     {
         try {
-            DB::transaction(function () use ($request) {
+            DB::transaction(function () use ($request): void {
                 $book = $request->user()->books()->create(Arr::except($request->validated(), ['genres']));
                 $book->genres()->sync($request->validated('genres'));
             });
         } catch (UniqueConstraintViolationException $exception) {
             return $this->duplicateIsbnResponse($exception);
+        } catch (QueryException $exception) {
+            return $this->deletedGenreResponse($exception);
         }
 
         return redirect()->route('books.index')->with('success', '書籍を登録しました。');
@@ -74,12 +77,14 @@ class BookController extends Controller
         $this->authorize('update', $book);
 
         try {
-            DB::transaction(function () use ($request, $book) {
+            DB::transaction(function () use ($request, $book): void {
                 $book->update(Arr::except($request->validated(), ['genres']));
                 $book->genres()->sync($request->validated('genres'));
             });
         } catch (UniqueConstraintViolationException $exception) {
             return $this->duplicateIsbnResponse($exception);
+        } catch (QueryException $exception) {
+            return $this->deletedGenreResponse($exception);
         }
 
         return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
@@ -103,5 +108,17 @@ class BookController extends Controller
         }
 
         return back()->withInput()->withErrors(['isbn' => 'このISBNはすでに登録されています。']);
+    }
+
+    /**
+     * 検証後に選択したジャンルが削除された場合（外部キー制約違反 1452）は、ジャンルのエラーとして入力画面へ戻す。
+     */
+    private function deletedGenreResponse(QueryException $exception): RedirectResponse
+    {
+        if (($exception->errorInfo[1] ?? null) !== 1452) {
+            throw $exception;
+        }
+
+        return back()->withInput()->withErrors(['genres' => (new StoreBookRequest)->messages()['genres.*.exists']]);
     }
 }
