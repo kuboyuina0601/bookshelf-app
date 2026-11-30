@@ -1,0 +1,9 @@
+{
+    "Forbidden": "アクセス権限がありません",
+    "This action is unauthorized.": "この操作を行う権限がありません",
+    "Not Found": "ページが見つかりません",
+    "Page Expired": "ページの有効期限が切れました",
+    "Too Many Requests": "アクセスが集中しています。しばらくしてからお試しください",
+    "Server Error": "サーバーエラーが発生しました",
+    "Service Unavailable": "ただいまご利用いただけません"
+}
