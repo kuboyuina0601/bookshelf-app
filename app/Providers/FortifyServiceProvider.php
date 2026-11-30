@@ -22,6 +22,9 @@ class FortifyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // 使う認証のルートだけを routes/web.php で定義する
+        Fortify::ignoreRoutes();
+
         $this->app->bind(FortifyLoginRequest::class, LoginRequest::class);
         $this->app->bind(LoginResponseContract::class, LoginResponse::class);
         $this->app->bind(RegisterResponseContract::class, RegisterResponse::class);
@@ -35,7 +38,8 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(fn () => view('auth.register'));
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $email = $request->input(Fortify::username());
+            $throttleKey = Str::transliterate(Str::lower(is_string($email) ? $email : '').'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

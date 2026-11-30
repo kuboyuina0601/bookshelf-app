@@ -128,4 +128,47 @@ class AuthTest extends TestCase
             'password_confirmation' => 'password123',
         ], $overrides);
     }
+
+    public function test_only_designed_auth_routes_are_registered(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach (['/user/confirm-password', '/user/confirmed-password-status', '/forgot-password', '/two-factor-challenge', '/user/profile-information'] as $uri) {
+            $this->get($uri)->assertNotFound();
+        }
+    }
+
+    public function test_array_input_returns_validation_errors_instead_of_server_errors(): void
+    {
+        $this->post('/login', ['email' => ['a'], 'password' => 'password123'])
+            ->assertSessionHasErrors(['email' => 'メールアドレスは文字列で入力してください。']);
+
+        $this->post('/register', [
+            'name' => 'テスト',
+            'email' => ['a'],
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasErrors(['email' => 'メールアドレスは文字列で入力してください。']);
+    }
+
+    public function test_login_email_is_case_insensitive(): void
+    {
+        $user = User::factory()->create(['email' => 'user@example.com', 'password' => 'password123']);
+
+        $this->post('/login', ['email' => 'USER@example.com', 'password' => 'password123'])->assertRedirect('/');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_attempts_are_throttled(): void
+    {
+        $user = User::factory()->create(['password' => 'password123']);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password'])->assertRedirect();
+        }
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password123'])->assertStatus(429);
+        $this->assertGuest();
+    }
 }
