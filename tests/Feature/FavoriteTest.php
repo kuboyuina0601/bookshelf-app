@@ -43,12 +43,12 @@ class FavoriteTest extends TestCase
         $book = Book::factory()->create();
 
         $this->actingAs($user)->get(route('books.show', $book))
-            ->assertOk()->assertSee('お気に入りに追加');
+            ->assertOk()->assertSee('お気に入りに追加')->assertDontSee('お気に入りから削除');
 
         $user->favoriteBooks()->attach($book->id);
 
         $this->actingAs($user->fresh())->get(route('books.show', $book))
-            ->assertOk()->assertSee('お気に入りから削除');
+            ->assertOk()->assertSee('お気に入りから削除')->assertDontSee('お気に入りに追加');
     }
 
     public function test_index_shows_only_current_users_favorites_in_favorite_order(): void
@@ -78,7 +78,7 @@ class FavoriteTest extends TestCase
     public function test_index_paginates_ten_favorites_per_page(): void
     {
         $user = User::factory()->create();
-        $books = Book::factory()->count(11)->create();
+        $books = collect(range(1, 11))->map(fn (int $number) => Book::factory()->create(['title' => sprintf('お気に入り書籍%02d', $number)]));
 
         foreach ($books as $index => $book) {
             $createdAt = now()->addSeconds($index);
@@ -126,5 +126,24 @@ class FavoriteTest extends TestCase
     public function test_non_numeric_book_id_returns_not_found(): void
     {
         $this->actingAs(User::factory()->create())->post('/books/abc/favorites')->assertNotFound();
+    }
+
+    public function test_removing_the_last_favorite_on_page_two_returns_to_page_one(): void
+    {
+        $user = User::factory()->create();
+        $books = Book::factory()->count(11)->create();
+
+        foreach ($books as $index => $book) {
+            $createdAt = now()->addSeconds($index);
+            $user->favoriteBooks()->attach($book->id, ['created_at' => $createdAt, 'updated_at' => $createdAt]);
+        }
+
+        $pageTwo = route('favorites.index', ['page' => 2]);
+
+        $this->actingAs($user)->from($pageTwo)->post(route('favorites.toggle', $books[10]))
+            ->assertRedirect($pageTwo);
+
+        $this->actingAs($user)->get($pageTwo)->assertRedirect(route('favorites.index', ['page' => 1]));
+        $this->assertSame(10, $user->favoriteBooks()->count());
     }
 }
