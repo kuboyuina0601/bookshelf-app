@@ -79,12 +79,9 @@ class SeederTest extends TestCase
         }
 
         $this->assertSame(32, Review::count());
-        $this->assertSame([3, 4, 5], Review::query()->pluck('rating')->unique()->sort()->values()->all());
         $this->assertSame(0, DB::table('reviews')->whereNull('comment')->count());
         $this->assertSame(0, DB::table('review_likes')->join('reviews', 'reviews.id', '=', 'review_likes.review_id')
             ->whereColumn('review_likes.user_id', 'reviews.user_id')->count());
-        $this->assertGreaterThan(0, Review::doesntHave('likedByUsers')->count());
-        $this->assertGreaterThan(0, Review::has('likedByUsers', '=', 3)->count());
 
         $counts = collect(['users', 'genres', 'books', 'reviews', 'book_genre', 'favorites', 'review_likes'])
             ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->count()]);

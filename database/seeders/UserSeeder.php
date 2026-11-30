@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 class UserSeeder extends Seeder
 {
     /** @var list<array{0: string, 1: string}> 名前とメールアドレス */
-    public const USERS = [
+    private const USERS = [
         ['山田太郎', 'yamada@example.com'],
         ['鈴木花子', 'suzuki@example.com'],
         ['田中一郎', 'tanaka@example.com'],
