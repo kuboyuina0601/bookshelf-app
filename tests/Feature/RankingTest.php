@@ -18,15 +18,16 @@ class RankingTest extends TestCase
 
     public function test_books_are_ordered_by_average_rating_and_show_ratings_and_review_counts(): void
     {
-        $fiveStarBook = Book::factory()->create(['title' => 'Ranking Five Star']);
-        Review::factory()->for($fiveStarBook)->create(['rating' => 5]);
+        // 登録順（ID の順）とは逆の順位になるように作り、並べ替えを確認する
+        $threeStarBook = Book::factory()->create(['title' => 'Ranking Three Star']);
+        Review::factory()->for($threeStarBook)->create(['rating' => 3]);
 
         $fourAndHalfStarBook = Book::factory()->create(['title' => 'Ranking Four And Half Star']);
         Review::factory()->for($fourAndHalfStarBook)->create(['rating' => 4]);
         Review::factory()->for($fourAndHalfStarBook)->create(['rating' => 5]);
 
-        $threeStarBook = Book::factory()->create(['title' => 'Ranking Three Star']);
-        Review::factory()->for($threeStarBook)->create(['rating' => 3]);
+        $fiveStarBook = Book::factory()->create(['title' => 'Ranking Five Star']);
+        Review::factory()->for($fiveStarBook)->create(['rating' => 5]);
 
         $this->get('/ranking')
             ->assertOk()
@@ -84,13 +85,14 @@ class RankingTest extends TestCase
 
     public function test_only_the_top_ten_reviewed_books_are_shown(): void
     {
+        // 評価の最も低い書籍を最初に作り、件数ではなく評価で上位10件に絞ることを確認する
+        $lowestBook = Book::factory()->create(['title' => 'Ranking Eleventh Lowest']);
+        Review::factory()->for($lowestBook)->create(['rating' => 1]);
+
         foreach (range(1, 10) as $number) {
             $book = Book::factory()->create(['title' => "Ranking Top {$number}"]);
             Review::factory()->for($book)->create(['rating' => 5]);
         }
-
-        $lowestBook = Book::factory()->create(['title' => 'Ranking Eleventh Lowest']);
-        Review::factory()->for($lowestBook)->create(['rating' => 1]);
 
         $response = $this->get('/ranking')->assertOk()->assertDontSee($lowestBook->title);
 
