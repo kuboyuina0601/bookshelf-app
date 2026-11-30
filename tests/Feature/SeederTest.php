@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Book;
+use App\Models\Genre;
 use App\Models\Review;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -59,6 +61,17 @@ class SeederTest extends TestCase
             '9784822251468' => ['ビジネス', '歴史'],
         ];
 
+        $isbnOrder = [
+            '9784101010014', '9784422100524', '9784873115658', '9784863940246', '9784101010021', '9784309226712',
+            '9784048930598', '9784478025819', '9784163902302', '9784822289607', '9784822251468',
+        ];
+
+        foreach ($isbnOrder as $index => $isbn) {
+            $book = Book::where('isbn', $isbn)->firstOrFail();
+            $this->assertSame('https://placehold.co/200x300/e2e8f0/475569?text='.($index + 1), $book->image_url);
+            $this->assertNotEmpty($book->description);
+        }
+
         foreach ($expectedGenres as $isbn => $genres) {
             $actual = Book::where('isbn', $isbn)->firstOrFail()->genres->pluck('name')->sort()->values()->all();
             sort($genres);
@@ -81,5 +94,23 @@ class SeederTest extends TestCase
         foreach ($counts as $table => $count) {
             $this->assertDatabaseCount($table, $count);
         }
+    }
+
+    public function test_re_seeding_after_new_data_keeps_seeded_likes_and_user_books_unchanged(): void
+    {
+        $this->seed();
+        $likes = DB::table('review_likes')->count();
+
+        $newUser = User::factory()->create();
+        Review::create(['user_id' => $newUser->id, 'book_id' => Book::first()->id, 'rating' => 5]);
+        $book = Book::where('isbn', '9784873115658')->firstOrFail();
+        $book->genres()->sync(Genre::where('name', 'エッセイ')->pluck('id'));
+
+        $this->seed();
+
+        $this->assertDatabaseCount('review_likes', $likes);
+        $this->assertSame(0, $newUser->likedReviews()->count());
+        $this->assertSame(0, Review::has('likedByUsers', '>', 3)->count());
+        $this->assertSame(['エッセイ'], $book->genres()->pluck('name')->all());
     }
 }

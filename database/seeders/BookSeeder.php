@@ -6,12 +6,13 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class BookSeeder extends Seeder
 {
     public function run(): void
     {
-        $owner = User::first();
+        $owner = User::first() ?? throw new RuntimeException('先に UserSeeder を実行してください。');
 
         $books = [
             ['吾輩は猫である', '夏目漱石', '9784101010014', '1905-01-01', '猫の視点から、明治時代の人間社会や知識人たちの暮らしを風刺的に描いた小説です。', ['小説']],
@@ -40,7 +41,14 @@ class BookSeeder extends Seeder
                 ]
             );
 
+            if (! $book->wasRecentlyCreated) {
+                continue;
+            }
+
             $genreIds = Genre::whereIn('name', $genres)->pluck('id')->all();
+            if (count($genreIds) !== count($genres)) {
+                throw new RuntimeException("ジャンルが見つかりません: {$title}");
+            }
             $book->genres()->sync($genreIds);
         }
     }

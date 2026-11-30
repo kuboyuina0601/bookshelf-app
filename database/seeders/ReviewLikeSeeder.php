@@ -8,25 +8,34 @@ use Illuminate\Database\Seeder;
 
 class ReviewLikeSeeder extends Seeder
 {
+    /**
+     * レビューの並び順と固定のメールアドレスで、いいねするユーザーを決める。
+     * 0〜3人を順に割り当て、レビューの投稿者は除く。
+     */
     public function run(): void
     {
-        $users = User::orderBy('id')->get();
-        $likesByUser = [];
+        $emails = array_column(UserSeeder::USERS, 1);
+        $likesByEmail = [];
 
-        foreach (Review::orderBy('id')->get() as $position => $review) {
-            $likeCount = $position % 4;
-            $reviewers = $users
-                ->reject(fn (User $user) => $user->id === $review->user_id)
-                ->values();
+        foreach (ReviewSeeder::REVIEWS as $position => [$isbn, $authorEmail]) {
+            $candidates = array_values(array_diff($emails, [$authorEmail]));
+            $likeCount = min($position % 4, count($candidates));
+
+            if ($likeCount === 0) {
+                continue;
+            }
+
+            $review = Review::whereRelation('book', 'isbn', $isbn)
+                ->whereRelation('user', 'email', $authorEmail)
+                ->firstOrFail();
 
             for ($index = 0; $index < $likeCount; $index++) {
-                $liker = $reviewers[($position + $index) % $reviewers->count()];
-                $likesByUser[$liker->id][] = $review->id;
+                $likesByEmail[$candidates[($position + $index) % count($candidates)]][] = $review->id;
             }
         }
 
-        foreach ($likesByUser as $userId => $reviewIds) {
-            User::findOrFail($userId)->likedReviews()->syncWithoutDetaching($reviewIds);
+        foreach ($likesByEmail as $email => $reviewIds) {
+            User::where('email', $email)->firstOrFail()->likedReviews()->syncWithoutDetaching($reviewIds);
         }
     }
 }
