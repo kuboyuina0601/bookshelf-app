@@ -14,6 +14,7 @@ class ReviewLikeController extends Controller
         try {
             $request->user()->likedReviews()->toggle($review->id);
         } catch (UniqueConstraintViolationException $exception) {
+            // MySQL のエラーメッセージに含まれるインデックス名で、どの一意制約かを判定する
             if (! str_contains($exception->getMessage(), 'review_likes_user_id_review_id_unique')) {
                 throw $exception;
             }

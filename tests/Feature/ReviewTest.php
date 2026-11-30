@@ -6,6 +6,7 @@ use App\Models\Book;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ReviewTest extends TestCase
@@ -17,6 +18,28 @@ class ReviewTest extends TestCase
         $book = Book::factory()->create();
 
         $this->post(route('reviews.store', $book), ['rating' => 4])->assertRedirect('/login');
+    }
+
+    public function test_guest_is_redirected_to_login_when_editing_updating_or_deleting_a_review(): void
+    {
+        $review = Review::factory()->create();
+
+        $this->get(route('reviews.edit', $review))->assertRedirect('/login');
+        $this->put(route('reviews.update', $review), ['rating' => 1])->assertRedirect('/login');
+        $this->delete(route('reviews.destroy', $review))->assertRedirect('/login');
+        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+    }
+
+    public function test_comment_must_be_a_string_and_rating_is_stored_as_its_value(): void
+    {
+        $user = User::factory()->create();
+        $book = Book::factory()->create();
+
+        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => 3, 'comment' => ['x']])
+            ->assertSessionHasErrors(['comment' => 'コメントは文字列で入力してください。']);
+
+        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => '5'])->assertSessionHasNoErrors();
+        $this->assertSame('5', DB::table('reviews')->where('book_id', $book->id)->value('rating'));
     }
 
     public function test_user_can_post_a_review_with_optional_comment(): void

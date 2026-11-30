@@ -18,7 +18,7 @@ class ReviewController extends Controller
             Review::create([
                 'user_id' => $request->user()->id,
                 'book_id' => $book->id,
-                'rating' => (int) $request->validated('rating'),
+                'rating' => $request->validated('rating'),
                 'comment' => $request->validated('comment'),
             ]);
         } catch (UniqueConstraintViolationException $exception) {
@@ -40,7 +40,7 @@ class ReviewController extends Controller
     {
         $this->authorize('update', $review);
         $review->update([
-            'rating' => (int) $request->validated('rating'),
+            'rating' => $request->validated('rating'),
             'comment' => $request->validated('comment'),
         ]);
 
@@ -58,6 +58,7 @@ class ReviewController extends Controller
 
     private function duplicateReviewResponse(UniqueConstraintViolationException $exception): RedirectResponse
     {
+        // MySQL のエラーメッセージに含まれるインデックス名で、どの一意制約かを判定する
         if (! str_contains($exception->getMessage(), 'reviews_user_id_book_id_unique')) {
             throw $exception;
         }
