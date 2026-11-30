@@ -17,7 +17,7 @@ class BookFactory extends Factory
             'user_id' => User::factory(),
             'title' => fake()->sentence(3),
             'author' => fake()->name(),
-            'isbn' => fake()->unique()->numerify('#############'),
+            'isbn' => fake()->unique()->isbn13(),
             'published_date' => fake()->date('Y-m-d'),
             'description' => fake()->optional()->text(500),
             'image_url' => fake()->optional()->url(),

@@ -86,8 +86,10 @@ class DatabaseLayerTest extends TestCase
         Genre::create(['name' => 'バンド']);
         Genre::create(['name' => 'Novel']);
         Genre::create(['name' => 'novel']);
+        Genre::create(['name' => 'はんど']);
+        Genre::create(['name' => 'Ｎｏｖｅｌ']);
 
-        $this->assertDatabaseCount('genres', 4);
+        $this->assertDatabaseCount('genres', 6);
         $this->expectException(UniqueConstraintViolationException::class);
         Genre::create(['name' => 'Novel']);
     }
@@ -161,8 +163,8 @@ class DatabaseLayerTest extends TestCase
         $book = Book::factory()->create();
         $genre = Genre::factory()->create();
         $book->genres()->attach($genre);
-        $this->expectException(QueryException::class);
-        $genre->delete();
+        $this->assertForeignKeyRestricts(fn () => $genre->delete());
+        $this->assertDatabaseHas('genres', ['id' => $genre->id]);
     }
 
     public function test_deleting_user_with_each_restricted_relationship_is_rejected(): void
@@ -181,12 +183,8 @@ class DatabaseLayerTest extends TestCase
         foreach ($cases as $createRelationship) {
             $user = User::factory()->create();
             $createRelationship($user);
-            try {
-                $user->delete();
-                $this->fail('A referenced user was deleted.');
-            } catch (QueryException) {
-                $this->assertDatabaseHas('users', ['id' => $user->id]);
-            }
+            $this->assertForeignKeyRestricts(fn () => $user->delete());
+            $this->assertDatabaseHas('users', ['id' => $user->id]);
         }
     }
 
@@ -199,5 +197,44 @@ class DatabaseLayerTest extends TestCase
 
         $book->update(['title' => 'Clean Code']);
         $this->assertSame(1, Book::where('title', 'like', '%clean%')->count());
+    }
+
+    public function test_book_author_collation_matches_the_keyword_search_contract(): void
+    {
+        Book::factory()->create(['author' => 'ハンド太郎']);
+
+        $this->assertSame(0, Book::where('author', 'like', '%バンド%')->count());
+        $this->assertSame(1, Book::where('author', 'like', '%はんど%')->count());
+        $this->assertSame(1, Book::where('author', 'like', '%ハンド%')->count());
+    }
+
+    public function test_rating_enum_values_are_ordered_for_comparison_and_average(): void
+    {
+        $book = Book::factory()->create();
+        foreach ([2, 5, 5] as $rating) {
+            Review::factory()->create(['book_id' => $book->id, 'rating' => $rating]);
+        }
+
+        $this->assertSame(2, Review::where('rating', '>=', 4)->count());
+        $this->assertEqualsWithDelta(4.0, (float) Book::withAvg('reviews', 'rating')->find($book->id)->reviews_avg_rating, 0.001);
+        $this->assertSame([2, 5, 5], Review::orderBy('id')->pluck('rating')->all());
+    }
+
+    public function test_rating_is_stored_as_the_given_value_not_the_enum_position(): void
+    {
+        foreach ([1, 3, 5, '4'] as $rating) {
+            $review = Review::factory()->create(['rating' => $rating]);
+            $this->assertSame((int) $rating, $review->fresh()->rating);
+        }
+    }
+
+    private function assertForeignKeyRestricts(callable $delete): void
+    {
+        try {
+            $delete();
+            $this->fail('A row referenced by a foreign key was deleted.');
+        } catch (QueryException $e) {
+            $this->assertSame(1451, $e->errorInfo[1] ?? null, $e->getMessage());
+        }
     }
 }
