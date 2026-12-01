@@ -2,11 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
+use Illuminate\View\View;
+
 class RankingController extends Controller
 {
-    /** 後続のIssueで実装する。 */
-    public function index(): never
+    public function index(): View
     {
-        abort(404);
+        $rankedBooks = Book::has('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews')
+            ->orderByDesc('reviews_avg_rating')
+            ->orderBy('id')
+            ->limit(10)
+            ->get();
+
+        return view('ranking.index', compact('rankedBooks'));
     }
 }
