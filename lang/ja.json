@@ -5,5 +5,7 @@
     "Page Expired": "ページの有効期限が切れました",
     "Too Many Requests": "アクセスが集中しています。しばらくしてからお試しください",
     "Server Error": "サーバーエラーが発生しました",
-    "Service Unavailable": "ただいまご利用いただけません"
+    "Service Unavailable": "ただいまご利用いただけません",
+    "(and :count more error)": "（他に:count件のエラーがあります）",
+    "(and :count more errors)": "（他に:count件のエラーがあります）"
 }
