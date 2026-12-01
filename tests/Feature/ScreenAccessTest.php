@@ -117,4 +117,10 @@ class ScreenAccessTest extends TestCase
             $this->get($url)->assertNotFound();
         }
     }
+
+    public function test_pages_show_the_application_name_in_the_title(): void
+    {
+        $this->get('/')->assertOk()->assertSee('<title>BookShelf</title>', false);
+        $this->get('/login')->assertOk()->assertSee('<title>BookShelf</title>', false);
+    }
 }
