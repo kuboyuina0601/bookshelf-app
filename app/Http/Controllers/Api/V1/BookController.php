@@ -58,7 +58,7 @@ class BookController extends Controller
         } catch (UniqueConstraintViolationException $exception) {
             $this->throwDuplicateIsbn($exception);
         } catch (QueryException $exception) {
-            $this->throwDeletedGenre($exception);
+            $this->throwMissingReference($exception);
         }
 
         return (new BookResource($book->load('genres')->loadAvg('reviews', 'rating')->loadCount('reviews')))
@@ -87,7 +87,7 @@ class BookController extends Controller
         } catch (UniqueConstraintViolationException $exception) {
             $this->throwDuplicateIsbn($exception);
         } catch (QueryException $exception) {
-            $this->throwDeletedGenre($exception);
+            $this->throwMissingReference($exception);
         }
 
         return new BookResource($book->load('genres')->loadAvg('reviews', 'rating')->loadCount('reviews'));
@@ -110,13 +110,20 @@ class BookController extends Controller
         throw ValidationException::withMessages(['isbn' => ['このISBNはすでに登録されています。']]);
     }
 
-    private function throwDeletedGenre(QueryException $exception): never
+    private function throwMissingReference(QueryException $exception): never
     {
-        // 入力チェックの後に選択したジャンルが削除された場合（外部キー制約違反 1452）
-        if (($exception->errorInfo[1] ?? null) !== 1452) {
-            throw $exception;
+        // 入力チェックの後に、指定した登録者やジャンルが削除された場合（外部キー制約違反 1452）。
+        // どの外部キーかは、MySQL のエラーメッセージに含まれる制約名で判定する
+        if (($exception->errorInfo[1] ?? null) === 1452) {
+            if (str_contains($exception->getMessage(), 'books_user_id_foreign')) {
+                throw ValidationException::withMessages(['user_id' => ['指定された登録者は存在しません。']]);
+            }
+
+            if (str_contains($exception->getMessage(), 'book_genre_genre_id_foreign')) {
+                throw ValidationException::withMessages(['genres' => ['選択されたジャンルは存在しません。']]);
+            }
         }
 
-        throw ValidationException::withMessages(['genres' => ['選択されたジャンルは存在しません。']]);
+        throw $exception;
     }
 }

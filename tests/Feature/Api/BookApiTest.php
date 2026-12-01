@@ -55,6 +55,12 @@ class BookApiTest extends TestCase
         $this->assertNotSame($book->id, $bandResults->json('data.0.id'));
         $this->getJson('/api/v1/books?keyword=clean')->assertJsonCount(2, 'data');
         $this->getJson('/api/v1/books?keyword=%25')->assertJsonCount(0, 'data');
+        // _ と \ も、任意の1文字やエスケープではなく文字として扱う
+        Book::factory()->for($user)->create(['title' => 'A_B本', 'author' => '著者X']);
+        Book::factory()->for($user)->create(['title' => 'AXB本', 'author' => '著者Y']);
+        Book::factory()->for($user)->create(['title' => 'C\\D本', 'author' => '著者Z']);
+        $this->getJson('/api/v1/books?keyword='.urlencode('A_B'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'A_B本');
+        $this->getJson('/api/v1/books?keyword='.urlencode('C\\D'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'C\\D本');
         $this->getJson('/api/v1/books?genre_id='.$genre->id)->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/books?per_page=0')->assertUnprocessable()
             ->assertJsonValidationErrors(['per_page' => '1ページの件数は1以上で指定してください。']);
@@ -136,6 +142,34 @@ class BookApiTest extends TestCase
         $this->assertDatabaseMissing('favorites', ['book_id' => $book->id]);
         $this->assertDatabaseMissing('review_likes', ['review_id' => $review->id]);
         $this->deleteJson('/api/v1/books/999')->assertNotFound();
+    }
+
+    public function test_unknown_api_url_returns_a_generic_not_found_message(): void
+    {
+        $this->get('/api/v1/unknown')->assertNotFound()->assertExactJson(['message' => 'ページが見つかりません']);
+        $this->get('/api/v1/books/abc')->assertNotFound()->assertExactJson(['message' => 'ページが見つかりません']);
+        $this->get('/api/v1/books/999')->assertNotFound()->assertExactJson(['message' => '指定された書籍が見つかりません。']);
+    }
+
+    public function test_owner_deleted_after_validation_returns_a_user_id_error(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        // 入力チェックの後、書籍を保存する前に登録者が削除された状況を再現する
+        Book::creating(function () use ($user): void {
+            User::whereKey($user->id)->delete();
+        });
+
+        try {
+            $this->postJson('/api/v1/books', $this->bookPayload($user->id, [$genre->id]))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['user_id' => '指定された登録者は存在しません。'])
+                ->assertJsonMissingValidationErrors(['genres']);
+            $this->assertDatabaseCount('books', 0);
+        } finally {
+            Book::flushEventListeners();
+        }
     }
 
     private function bookPayload(int $userId, array $genres): array
