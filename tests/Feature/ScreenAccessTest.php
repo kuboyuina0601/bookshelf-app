@@ -97,11 +97,18 @@ class ScreenAccessTest extends TestCase
         $book = Book::factory()->for($user)->create();
         $review = Review::factory()->for($book)->for($user)->create();
 
+        $this->get('/books/999')->assertNotFound();
+        $this->get('/books/abc')->assertNotFound();
+
         $this->actingAs($user);
 
         foreach ([
             '/books/999',
             '/books/abc',
+            '/books/999/edit',
+            '/books/abc/edit',
+            '/genres/999/edit',
+            '/genres/abc/edit',
             '/genres/999',
             '/genres/abc',
             '/reviews/999/edit',

@@ -1,3 +1,3 @@
 <?php
 
-return ['previous' => '&laquo; 前へ', 'next' => '次へ &raquo;'];
+return ['previous' => '« 前へ', 'next' => '次へ »'];
