@@ -21,7 +21,7 @@ class BookController extends Controller
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
             ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderBy('id')
             ->paginate(10);
 
         if ($books->currentPage() > $books->lastPage()) {

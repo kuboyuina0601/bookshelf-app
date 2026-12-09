@@ -37,13 +37,21 @@ class BookTest extends TestCase
         $this->assertCount(11, $books);
     }
 
-    public function test_books_registered_at_the_same_time_are_ordered_by_id_descending(): void
+    public function test_books_registered_at_the_same_time_are_ordered_by_id_ascending(): void
     {
         $createdAt = now()->subDay();
         $first = Book::factory()->create(['created_at' => $createdAt]);
         $second = Book::factory()->create(['created_at' => $createdAt]);
 
-        $this->get('/books')->assertOk()->assertSeeInOrder([$second->title, $first->title]);
+        $this->get('/books')->assertOk()->assertSeeInOrder([$first->title, $second->title]);
+    }
+
+    public function test_newer_books_are_listed_first(): void
+    {
+        $new = Book::factory()->create(['created_at' => now()->subDay()]);
+        $old = Book::factory()->create(['created_at' => now()->subDays(2)]);
+
+        $this->get('/books')->assertOk()->assertSeeInOrder([$new->title, $old->title]);
     }
 
     public function test_empty_index_and_book_show_work_for_guests(): void
