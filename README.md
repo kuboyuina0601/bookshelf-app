@@ -1,66 +1,230 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# BookShelf 書籍レビューアプリ
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## 概要
 
-## About Laravel
+BookShelf は、ユーザーが書籍を登録・管理し、レビューや評価、お気に入り登録を行える書籍レビューアプリです。
+Laravel を使い、実務を想定して要件の確認・設計・実装・テストまでを行うことを目的に開発しました。
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### 実装した機能
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- 会員登録・ログイン・ログアウト（Laravel Fortify）
+- 書籍の一覧（10件ずつ）・詳細・登録・編集・削除（編集・削除は登録者本人のみ）
+- 書籍への複数ジャンルの設定
+- ジャンルの一覧（書籍数つき）・詳細（書籍を10件ずつ）・登録・編集・削除（書籍が紐づくジャンルは削除不可）
+- レビューの投稿・編集・削除（評価は1〜5、編集・削除は投稿者本人のみ、1冊につき1人1件）
+- レビューへのいいね（追加・解除の切り替え）
+- 書籍のお気に入り登録・解除と、お気に入り一覧（10件ずつ）
+- 平均評価の高い書籍 TOP10 のランキング（レビューがない書籍は対象外）
+- 書籍の公開API（一覧・詳細・登録・更新・削除）
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 開発環境URL
 
-## Learning Laravel
+- 書籍一覧画面: `http://localhost/`
+- ログイン画面: `http://localhost/login`
+- 会員登録画面: `http://localhost/register`
+- ランキング画面: `http://localhost/ranking`
+- 公開API: `http://localhost/api/v1/books`
+- phpMyAdmin: `http://localhost:8080`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### ログイン情報
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+シーディングで、次の5人のユーザーが登録されます。パスワードはすべて `password` です。
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| 名前     | メールアドレス        | パスワード |
+| :------- | :-------------------- | :--------- |
+| 山田太郎 | yamada@example.com    | password   |
+| 鈴木花子 | suzuki@example.com    | password   |
+| 田中一郎 | tanaka@example.com    | password   |
+| 佐藤美咲 | sato@example.com      | password   |
+| 高橋健太 | takahashi@example.com | password   |
 
-## Laravel Sponsors
+- 初期データの書籍11冊は、すべて山田太郎が登録者です。書籍の編集・削除を確認するときは、山田太郎でログインしてください。
+- 他のユーザーでログインすると、他人の書籍は編集・削除できないことを確認できます。
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 作者
 
-### Premium Partners
+- 久保 唯菜
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## 使用技術（環境・技術構成）
 
-## Contributing
+- 開発環境: Docker / Laravel Sail
+- バックエンド: PHP 8.5 / Laravel 10.50
+- 認証: Laravel Fortify
+- データベース: MySQL 8.4（テストも MySQL の `testing` データベースを使用）
+- フロントエンド: Blade / Tailwind CSS 3.4 / Alpine.js 3.17 / Vite 5.4
+- テスト: PHPUnit
+- コード整形: Laravel Pint
+- 開発ツール: phpMyAdmin
+- バージョン管理: Git / GitHub
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 実装したAPIのエンドポイント一覧
 
-## Code of Conduct
+基本機能では、公開APIは認証なしで利用できます。
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| メソッド   | パス                     | 概要                                                               |
+| :--------- | :----------------------- | :----------------------------------------------------------------- |
+| `GET`    | `/api/v1/books`        | 書籍一覧取得（キーワード・ジャンルでの検索、ページネーション対応） |
+| `POST`   | `/api/v1/books`        | 書籍の新規登録                                                     |
+| `GET`    | `/api/v1/books/{book}` | 書籍詳細取得（レビューを含む）                                     |
+| `PUT`    | `/api/v1/books/{book}` | 書籍の更新                                                         |
+| `DELETE` | `/api/v1/books/{book}` | 書籍の削除                                                         |
 
-## Security Vulnerabilities
+- 一覧取得では、`keyword`（タイトル・著者の部分一致）、`genre_id`、`page`、`per_page`（1〜100、初期値20）を指定できます。
+- 存在しない書籍を指定した場合は、404 と JSON のエラーメッセージを返します。
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 環境構築手順
 
-## License
+動作確認の際は、以下の手順でローカル環境を構築してください。
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. リポジトリをクローンする
+
+```bash
+git clone git@github.com:kuboyuina0601/bookshelf-app.git
+cd bookshelf-app
+```
+
+2. Composer のパッケージ（Laravel Sail を含む）をインストールする
+
+```bash
+docker run --rm \
+-u "$(id -u):$(id -g)" \
+-v "$(pwd):/var/www/html" \
+-w /var/www/html \
+-e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+laravelsail/php82-composer:latest \
+composer install
+```
+
+3. 環境変数ファイルを作成する
+
+```bash
+cp .env.example .env
+```
+
+4. 環境変数（.env）を調整する
+
+.env ファイルを開き、データベースの接続情報を以下のように修正します。
+
+```bash
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=sail
+DB_PASSWORD=password
+```
+
+5. Docker コンテナを起動する
+
+```bash
+./vendor/bin/sail up -d
+```
+
+※ M1/M2/M3 Mac（Apple Silicon）で `no matching manifest for linux/arm64/v8` のエラーが出た場合は、`compose.yaml` の mysql サービスに `platform: 'linux/amd64'` を追加してください。
+
+6. アプリケーションキーを生成し、マイグレーションとシーディングを実行する
+
+```bash
+./vendor/bin/sail artisan key:generate
+./vendor/bin/sail artisan migrate:fresh --seed
+```
+
+7. フロントエンドのパッケージをインストールし、ビルドする
+
+```bash
+./vendor/bin/sail npm install
+./vendor/bin/sail npm run build
+```
+
+開発中に画面の変更をすぐ反映したい場合は、`npm run build` の代わりに `./vendor/bin/sail npm run dev` を実行してください。
+
+8. テストを実行する
+
+```bash
+./vendor/bin/sail artisan test
+```
+
+テスト用の `testing` データベースは、MySQL コンテナの初回起動時に自動で作成されます。
+
+9. コード整形を確認する（任意）
+
+```bash
+./vendor/bin/sail pint --test
+```
+
+## データベース設計（ER図）
+
+```mermaid
+erDiagram
+    users ||--o{ books : "登録する"
+    users ||--o{ reviews : "投稿する"
+    users ||--o{ favorites : "登録する"
+    users ||--o{ review_likes : "いいねする"
+    books ||--o{ reviews : "持つ"
+    books ||--o{ favorites : "登録される"
+    books ||--o{ book_genre : "分類される"
+    genres ||--o{ book_genre : "分類する"
+    reviews ||--o{ review_likes : "いいねされる"
+
+    users {
+        bigint id PK
+        varchar name
+        varchar email UK
+        timestamp email_verified_at
+        varchar password
+        varchar remember_token
+        timestamp created_at
+        timestamp updated_at
+    }
+    books {
+        bigint id PK
+        bigint user_id FK
+        varchar title
+        varchar author
+        varchar isbn UK
+        date published_date
+        text description
+        varchar image_url
+        timestamp created_at
+        timestamp updated_at
+    }
+    genres {
+        bigint id PK
+        varchar name UK
+        timestamp created_at
+        timestamp updated_at
+    }
+    book_genre {
+        bigint id PK
+        bigint book_id FK
+        bigint genre_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    reviews {
+        bigint id PK
+        bigint user_id FK
+        bigint book_id FK
+        enum rating
+        text comment
+        timestamp created_at
+        timestamp updated_at
+    }
+    favorites {
+        bigint id PK
+        bigint user_id FK
+        bigint book_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    review_likes {
+        bigint id PK
+        bigint user_id FK
+        bigint review_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+```
+
+- 中間テーブル（book_genre・favorites・review_likes）には、組み合わせの UNIQUE 制約を設定しています。
+- 書籍を削除すると、ジャンルの紐づけ・レビュー・お気に入り・いいねも削除されます。書籍が紐づくジャンルは削除できません。
