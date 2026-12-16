@@ -8,7 +8,6 @@ use App\Http\Requests\Api\V1\StoreBookRequest;
 use App\Http\Requests\Api\V1\UpdateBookRequest;
 use App\Http\Resources\BookResource;
 use App\Models\Book;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -25,21 +24,10 @@ class BookController extends Controller
     public function index(IndexBookRequest $request): AnonymousResourceCollection
     {
         $validated = $request->validated();
-        $query = Book::with('genres')->withAvg('reviews', 'rating')->withCount('reviews');
-
-        if (isset($validated['keyword']) && $validated['keyword'] !== '') {
-            $like = '%'.addcslashes($validated['keyword'], '\\%_').'%';
-            $query->where(function (Builder $query) use ($like): void {
-                $query->where('title', 'like', $like)->orWhere('author', 'like', $like);
-            });
-        }
-
-        if (! empty($validated['genre_id'])) {
-            $genreId = $validated['genre_id'];
-            $query->whereHas('genres', fn (Builder $query): Builder => $query->whereKey($genreId));
-        }
-
-        $books = $query->orderByDesc('created_at')->orderByDesc('id')
+        $books = Book::with('genres')->withAvg('reviews', 'rating')->withCount('reviews')
+            ->searchKeyword($validated['keyword'] ?? null)
+            ->inGenre(isset($validated['genre_id']) ? (int) $validated['genre_id'] : null)
+            ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate((int) ($validated['per_page'] ?? 20))->withQueryString();
 
         return BookResource::collection($books);
