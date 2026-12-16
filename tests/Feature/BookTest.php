@@ -94,10 +94,8 @@ class BookTest extends TestCase
         $cases = [
             [['title' => ''], 'title', 'タイトルは必須です。'],
             [['author' => ''], 'author', '著者は必須です。'],
-            [['isbn' => ''], 'isbn', 'ISBNは必須です。'],
             [['isbn' => '123456789012'], 'isbn', 'ISBNは13桁の数字で入力してください。'],
             [['isbn' => '12345678901ab'], 'isbn', 'ISBNは13桁の数字で入力してください。'],
-            [['published_date' => ''], 'published_date', '出版日は必須です。'],
             [['published_date' => '2024-02-30'], 'published_date', '出版日は「2024-01-31」の形式で、実在する日付を入力してください。'],
             [['published_date' => '0999-12-31'], 'published_date', '出版日は1000年1月1日以降の日付を入力してください。'],
             [['image_url' => 'ftp://example.com/cover.jpg'], 'image_url', '画像URLは「http://」か「https://」で始まる正しい形式で入力してください。'],
@@ -133,6 +131,21 @@ class BookTest extends TestCase
 
         $this->assertSame('Updated title', $book->fresh()->title);
         $this->assertEqualsCanonicalizing($genres->modelKeys(), $book->fresh()->genres->modelKeys());
+    }
+
+    public function test_book_can_be_created_without_isbn_or_published_date_and_shown_as_unregistered(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+
+        $this->actingAs($user)->post('/books', $this->validBookData([$genre->id], [
+            'isbn' => '', 'published_date' => '',
+        ]))->assertRedirect(route('books.index'))->assertSessionHasNoErrors();
+
+        $book = Book::where('user_id', $user->id)->firstOrFail();
+        $this->assertNull($book->isbn);
+        $this->assertNull($book->published_date);
+        $this->get(route('books.show', $book))->assertOk()->assertSee('未登録');
     }
 
     public function test_another_user_cannot_edit_update_or_delete_a_book(): void

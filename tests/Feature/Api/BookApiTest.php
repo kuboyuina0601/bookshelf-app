@@ -104,6 +104,22 @@ class BookApiTest extends TestCase
             ->assertJsonValidationErrors(['isbn' => 'このISBNはすでに登録されています。']);
     }
 
+    public function test_api_can_create_and_list_a_book_without_isbn_or_published_date(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $payload = $this->bookPayload($user->id, [$genre->id]);
+        $payload['isbn'] = '';
+        $payload['published_date'] = '';
+
+        $response = $this->postJson('/api/v1/books', $payload)->assertCreated()
+            ->assertJsonPath('data.isbn', null)
+            ->assertJsonPath('data.published_date', null);
+        $this->assertDatabaseHas('books', ['id' => $response->json('data.id'), 'isbn' => null, 'published_date' => null]);
+        $this->getJson('/api/v1/books')->assertOk()->assertJsonPath('data.0.isbn', null);
+        $this->get(route('books.show', $response->json('data.id')))->assertOk()->assertSee('未登録');
+    }
+
     public function test_update_preserves_omitted_nullable_fields_and_rejects_owner_change(): void
     {
         $user = User::factory()->create();

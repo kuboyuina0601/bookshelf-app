@@ -2,8 +2,10 @@
 
 namespace Tests\Unit\Models;
 
+use App\Enums\ReadingPlanStatus;
 use App\Models\Book;
 use App\Models\Genre;
+use App\Models\ReadingPlan;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -41,6 +43,31 @@ class DatabaseLayerTest extends TestCase
         $this->assertSame(4, $review->fresh()->rating);
     }
 
+    public function test_reading_plan_casts_relations_and_cascade_deletes(): void
+    {
+        $user = User::factory()->create();
+        $bookOwner = User::factory()->create();
+        $book = Book::factory()->for($bookOwner)->create();
+        $plan = ReadingPlan::factory()->for($user)->for($book)->create([
+            'target_date' => '2026-12-20', 'completed_at' => '2026-12-19 12:00:00', 'status' => 'completed',
+        ]);
+
+        $this->assertSame('2026-12-20', $plan->fresh()->target_date->format('Y-m-d'));
+        $this->assertSame('2026-12-19', $plan->fresh()->completed_at->format('Y-m-d'));
+        $this->assertSame(ReadingPlanStatus::Completed, $plan->fresh()->status);
+        $this->assertTrue($plan->user->is($user));
+        $this->assertTrue($plan->book->is($book));
+        $this->assertTrue($user->readingPlans->contains($plan));
+        $this->assertTrue($book->readingPlans->contains($plan));
+
+        $book->delete();
+        $this->assertDatabaseMissing('reading_plans', ['id' => $plan->id]);
+
+        $secondPlan = ReadingPlan::factory()->for($user)->for(Book::factory()->create())->create();
+        $user->delete();
+        $this->assertDatabaseMissing('reading_plans', ['id' => $secondPlan->id]);
+    }
+
     public function test_models_allow_only_the_designed_mass_assignable_fields(): void
     {
         $user = User::factory()->create();
@@ -63,14 +90,14 @@ class DatabaseLayerTest extends TestCase
             'id' => 800,
         ]);
 
-        $this->assertSame('2024-01-31', $book->fresh()->published_date);
+        $this->assertSame('2024-01-31', $book->fresh()->published_date->format('Y-m-d'));
         $this->assertSame('https://example.com/a.jpg', $book->image_url);
         $this->assertNotSame(900, $book->id);
         $this->assertSame('Novel', $genre->name);
         $this->assertNotSame(700, $genre->id);
         $this->assertSame('Good', $review->comment);
         $this->assertNotSame(800, $review->id);
-        $this->assertArrayNotHasKey('published_date', (new Book)->getCasts());
+        $this->assertSame('date', (new Book)->getCasts()['published_date']);
     }
 
     public function test_isbn_must_be_unique(): void

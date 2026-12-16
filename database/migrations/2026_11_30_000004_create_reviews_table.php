@@ -10,12 +10,11 @@ return new class extends Migration
     {
         Schema::create('reviews', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->restrictOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('book_id')->constrained()->cascadeOnDelete();
             $table->enum('rating', ['1', '2', '3', '4', '5']);
-            $table->text('comment')->nullable();
+            $table->text('comment');
             $table->timestamps();
-            $table->unique(['user_id', 'book_id']);
         });
     }
 

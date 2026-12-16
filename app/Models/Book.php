@@ -12,6 +12,8 @@ class Book extends Model
 {
     use HasFactory;
 
+    protected $casts = ['published_date' => 'date'];
+
     protected $fillable = [
         'user_id', 'title', 'author', 'isbn', 'published_date', 'description', 'image_url',
     ];
@@ -29,6 +31,11 @@ class Book extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function readingPlans(): HasMany
+    {
+        return $this->hasMany(ReadingPlan::class);
     }
 
     public function favoritedByUsers(): BelongsToMany

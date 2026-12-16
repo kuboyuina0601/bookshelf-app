@@ -14,7 +14,7 @@ class UpdateBookRequest extends StoreBookRequest
     public function rules(): array
     {
         $rules = parent::rules();
-        $rules['isbn'] = ['bail', 'required', 'string', 'digits:13', Rule::unique('books', 'isbn')->ignore($this->route('book'))];
+        $rules['isbn'] = ['bail', 'nullable', 'string', 'digits:13', Rule::unique('books', 'isbn')->ignore($this->route('book'))];
 
         return $rules;
     }
