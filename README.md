@@ -17,6 +17,14 @@ Laravel を使い、実務を想定して要件の確認・設計・実装・テ
 - 平均評価、レビュー数、id の順で並ぶ書籍 TOP10 のランキング（レビューがない書籍は対象外）
 - 書籍の公開API（一覧・詳細・登録・更新・削除）
 
+## 日次バッチ
+
+日次バッチは読書計画の期限切れ処理と期日前後のリマインダー通知を行います。手動実行は `./vendor/bin/sail artisan reading-plans:process`、ローカルでスケジューラーを動かす場合は `./vendor/bin/sail artisan schedule:work` です。本番環境では次のcronを設定してください。
+
+```cron
+* * * * * php artisan schedule:run
+```
+
 ## 開発環境URL
 
 - 書籍一覧画面: `http://localhost/`
