@@ -12,7 +12,10 @@ class BookSeeder extends Seeder
 {
     public function run(): void
     {
-        $owner = User::first() ?? throw new RuntimeException('先に UserSeeder を実行してください。');
+        $users = User::all();
+        if ($users->isEmpty()) {
+            throw new RuntimeException('先に UserSeeder を実行してください。');
+        }
 
         $books = [
             ['吾輩は猫である', '夏目漱石', '9784101010014', '1905-01-01', '猫の視点から、明治時代の人間社会や知識人たちの暮らしを風刺的に描いた小説です。', ['小説']],
@@ -32,7 +35,7 @@ class BookSeeder extends Seeder
             $book = Book::firstOrCreate(
                 ['isbn' => $isbn],
                 [
-                    'user_id' => $owner->id,
+                    'user_id' => $users->random()->id,
                     'title' => $title,
                     'author' => $author,
                     'published_date' => $publishedDate,
