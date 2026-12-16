@@ -30,16 +30,16 @@ Laravel を使い、実務を想定して要件の確認・設計・実装・テ
 
 シーディングで、次の5人のユーザーが登録されます。パスワードはすべて `password` です。
 
-| 名前     | メールアドレス        | パスワード |
-| :------- | :-------------------- | :--------- |
-| 山田太郎 | yamada@example.com    | password   |
-| 鈴木花子 | suzuki@example.com    | password   |
-| 田中一郎 | tanaka@example.com    | password   |
-| 佐藤美咲 | sato@example.com      | password   |
-| 高橋健太 | takahashi@example.com | password   |
+| 名前     | メールアドレス        | パスワード | APIトークン |
+| :------- | :-------------------- | :--------- | :----------- |
+| 山田太郎 | yamada@example.com    | password   | yamada-api-token |
+| 鈴木花子 | suzuki@example.com    | password   | suzuki-api-token |
+| 田中一郎 | tanaka@example.com    | password   | tanaka-api-token |
+| 佐藤美咲 | sato@example.com      | password   | sato-api-token |
+| 高橋健太 | takahashi@example.com | password   | takahashi-api-token |
 
-- 初期データの書籍11冊は、すべて山田太郎が登録者です。書籍の編集・削除を確認するときは、山田太郎でログインしてください。
-- 他のユーザーでログインすると、他人の書籍は編集・削除できないことを確認できます。
+- 初期データの書籍11冊の登録者はランダムです。書籍詳細ページでは、登録者本人にだけ編集・削除ボタンが表示されます。
+- APIの書き込みには `Authorization: Bearer <token>` が必要です。トークンは開発・テスト用の固定値で、各ユーザーのAPIトークン欄を使います。
 
 ## 作者
 
@@ -59,18 +59,28 @@ Laravel を使い、実務を想定して要件の確認・設計・実装・テ
 
 ## 実装したAPIのエンドポイント一覧
 
-基本機能では、公開APIは認証なしで利用できます。
+一覧・詳細は認証なしで利用できます。書き込みにはログイン情報表のAPIトークンが必要で、更新・削除は書籍の所有者のみ実行できます。
 
 | メソッド   | パス                     | 概要                                                               |
 | :--------- | :----------------------- | :----------------------------------------------------------------- |
 | `GET`    | `/api/v1/books`        | 書籍一覧取得（キーワード・ジャンルでの検索、ページネーション対応） |
-| `POST`   | `/api/v1/books`        | 書籍の新規登録                                                     |
+| `POST`   | `/api/v1/books`        | 書籍の新規登録（Bearerトークン必須）                              |
 | `GET`    | `/api/v1/books/{book}` | 書籍詳細取得（レビューを含む）                                     |
-| `PUT`    | `/api/v1/books/{book}` | 書籍の更新                                                         |
-| `DELETE` | `/api/v1/books/{book}` | 書籍の削除                                                         |
+| `PUT`    | `/api/v1/books/{book}` | 書籍の更新（Bearerトークン・所有者のみ）                           |
+| `DELETE` | `/api/v1/books/{book}` | 書籍の削除（Bearerトークン・所有者のみ）                           |
 
 - 一覧取得では、`keyword`（タイトル・著者の部分一致）、`genre_id`、`page`、`per_page`（1〜100、初期値20）を指定できます。
-- 存在しない書籍を指定した場合は、404 と JSON のエラーメッセージを返します。
+- 書き込み時は `Authorization: Bearer yamada-api-token` のように指定します。例：
+
+```bash
+curl -X POST http://localhost/api/v1/books \
+  -H "Authorization: Bearer yamada-api-token" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"title":"API登録書籍","author":"著者","genres":[]}'
+```
+
+- 存在しない書籍を指定した場合は404、認証がない場合は401、所有者以外の更新・削除は403、入力エラーは422を返します。
 
 ## 環境構築手順
 
