@@ -3,10 +3,12 @@
 namespace App\Exceptions;
 
 use App\Models\Book;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -39,6 +41,18 @@ class Handler extends ExceptionHandler
                 : __('Not Found');
 
             return response()->json(['message' => $message], 404);
+        });
+
+        // 公開APIで、トークンがない・無効な場合
+        $this->renderable(function (AuthenticationException $e, Request $request): ?JsonResponse {
+            return $request->is('api/*') ? response()->json(['message' => '認証が必要です。'], 401) : null;
+        });
+
+        // 公開APIで、他人の書籍を更新・削除しようとした場合
+        $this->renderable(function (AccessDeniedHttpException $e, Request $request): ?JsonResponse {
+            return $request->is('api/*')
+                ? response()->json(['message' => 'この書籍を操作する権限がありません。'], 403)
+                : null;
         });
 
         $this->reportable(function (Throwable $e) {

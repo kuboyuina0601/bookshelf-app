@@ -6,7 +6,10 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
+use Database\Seeders\ApiTokenSeeder;
+use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class BookApiTest extends TestCase
@@ -87,70 +90,107 @@ class BookApiTest extends TestCase
             ->assertExactJson(['message' => '指定された書籍が見つかりません。']);
     }
 
-    public function test_store_validation_and_success(): void
+    /** 未認証を拒否し、トークンのユーザーを登録者にする。
+     */
+    public function test_store_requires_a_valid_token_and_assigns_the_token_owner(): void
     {
-        $user = User::factory()->create();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
         $genre = Genre::factory()->create();
-        $payload = $this->bookPayload($user->id, [$genre->id]);
+        $payload = $this->bookPayload([$genre->id]);
+        $payload['user_id'] = $other->id;
 
+        $this->postJson('/api/v1/books', $payload)->assertUnauthorized()
+            ->assertExactJson(['message' => '認証が必要です。']);
+        $this->withToken('invalid-token')->postJson('/api/v1/books', $payload)->assertUnauthorized()
+            ->assertExactJson(['message' => '認証が必要です。']);
+        $this->assertDatabaseCount('books', 0);
+
+        Sanctum::actingAs($owner);
         $response = $this->postJson('/api/v1/books', $payload)->assertCreated()->assertJsonMissingPath('data.reviews');
-        $this->assertDatabaseHas('books', ['id' => $response->json('data.id'), 'user_id' => $user->id]);
+        $this->assertDatabaseHas('books', ['id' => $response->json('data.id'), 'user_id' => $owner->id]);
         $this->assertDatabaseHas('book_genre', ['book_id' => $response->json('data.id'), 'genre_id' => $genre->id]);
-        $this->post('/api/v1/books', [])->assertUnprocessable()->assertJsonValidationErrors(['title', 'user_id'])
+    }
+
+    /** 登録時の検証と任意項目の扱いを確認する。
+     */
+    public function test_store_validation_duplicate_isbn_and_optional_values(): void
+    {
+        $owner = User::factory()->create();
+        $genre = Genre::factory()->create();
+        Sanctum::actingAs($owner);
+        $payload = $this->bookPayload([$genre->id]);
+
+        $this->postJson('/api/v1/books', [])->assertUnprocessable()->assertJsonValidationErrors(['title'])
+            ->assertJsonMissingValidationErrors(['user_id'])
             ->assertJsonPath('message', fn (string $message): bool => str_contains($message, '（他に'));
-        $this->postJson('/api/v1/books', $this->bookPayload(999, [$genre->id]))->assertUnprocessable()
-            ->assertJsonValidationErrors(['user_id' => '指定された登録者は存在しません。']);
+        $response = $this->postJson('/api/v1/books', $payload)->assertCreated();
         $this->postJson('/api/v1/books', $payload)->assertUnprocessable()
             ->assertJsonValidationErrors(['isbn' => 'このISBNはすでに登録されています。']);
+
+        $optional = $this->bookPayload([$genre->id]);
+        $optional['isbn'] = '';
+        $optional['published_date'] = '';
+        $created = $this->postJson('/api/v1/books', $optional)->assertCreated()
+            ->assertJsonPath('data.isbn', null)->assertJsonPath('data.published_date', null);
+        $this->assertDatabaseHas('books', ['id' => $created->json('data.id'), 'isbn' => null, 'published_date' => null]);
+        $this->getJson('/api/v1/books')->assertOk();
+        $this->get(route('books.show', $created->json('data.id')))->assertOk()->assertSee('未登録');
     }
 
-    public function test_api_can_create_and_list_a_book_without_isbn_or_published_date(): void
+    /** 更新認証と所有者認可の優先順位を確認する。
+     */
+    public function test_update_requires_auth_and_owner_authorization_precedes_validation(): void
     {
-        $user = User::factory()->create();
-        $genre = Genre::factory()->create();
-        $payload = $this->bookPayload($user->id, [$genre->id]);
-        $payload['isbn'] = '';
-        $payload['published_date'] = '';
-
-        $response = $this->postJson('/api/v1/books', $payload)->assertCreated()
-            ->assertJsonPath('data.isbn', null)
-            ->assertJsonPath('data.published_date', null);
-        $this->assertDatabaseHas('books', ['id' => $response->json('data.id'), 'isbn' => null, 'published_date' => null]);
-        $this->getJson('/api/v1/books')->assertOk()->assertJsonPath('data.0.isbn', null);
-        $this->get(route('books.show', $response->json('data.id')))->assertOk()->assertSee('未登録');
-    }
-
-    public function test_update_preserves_omitted_nullable_fields_and_rejects_owner_change(): void
-    {
-        $user = User::factory()->create();
+        $owner = User::factory()->create();
         $other = User::factory()->create();
-        $book = Book::factory()->for($user)->create(['description' => 'Keep me', 'image_url' => 'https://example.com/a.png']);
+        $book = Book::factory()->for($owner)->create(['title' => 'Original', 'description' => 'Keep me']);
+
+        $this->putJson("/api/v1/books/{$book->id}", [])->assertUnauthorized()
+            ->assertExactJson(['message' => '認証が必要です。']);
+        Sanctum::actingAs($other);
+        $this->putJson("/api/v1/books/{$book->id}", [])->assertForbidden()
+            ->assertExactJson(['message' => 'この書籍を操作する権限がありません。']);
+        $this->assertSame('Original', $book->fresh()->title);
+        $this->assertSame('Keep me', $book->fresh()->description);
+
+        Sanctum::actingAs($owner);
         $genre = Genre::factory()->create();
-        $payload = $this->bookPayload($user->id, [$genre->id]);
+        $payload = $this->bookPayload([$genre->id]);
         $payload['isbn'] = $book->isbn;
+        $payload['user_id'] = $other->id;
         unset($payload['description'], $payload['image_url']);
         $this->putJson("/api/v1/books/{$book->id}", $payload)->assertOk()->assertJsonMissingPath('data.reviews');
+        $this->assertSame($owner->id, $book->fresh()->user_id);
         $this->assertSame('Keep me', $book->fresh()->description);
         $payload['description'] = null;
         $this->putJson("/api/v1/books/{$book->id}", $payload)->assertOk();
         $this->assertNull($book->fresh()->description);
-        $payload['user_id'] = $other->id;
-        $this->putJson("/api/v1/books/{$book->id}", $payload)->assertUnprocessable()
-            ->assertJsonValidationErrors(['user_id' => '登録者IDは変更できません。']);
         $this->putJson('/api/v1/books/999', $payload)->assertNotFound();
         $this->patchJson("/api/v1/books/{$book->id}", $payload)->assertStatus(405);
     }
 
-    public function test_destroy_removes_book_and_cascaded_relations(): void
+    /** 削除認証、所有者認可、関連データ削除を確認する。
+     */
+    public function test_destroy_requires_auth_and_owner_and_cascades_relations(): void
     {
-        $book = Book::factory()->create();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $book = Book::factory()->for($owner)->create();
         $genre = Genre::factory()->create();
-        $user = User::factory()->create();
         $book->genres()->attach($genre);
         $review = Review::factory()->for($book)->create();
-        $book->favoritedByUsers()->attach($user);
-        $review->likedByUsers()->attach($user);
+        $book->favoritedByUsers()->attach($other);
+        $review->likedByUsers()->attach($other);
 
+        $this->deleteJson("/api/v1/books/{$book->id}")->assertUnauthorized()
+            ->assertExactJson(['message' => '認証が必要です。']);
+        Sanctum::actingAs($other);
+        $this->deleteJson("/api/v1/books/{$book->id}")->assertForbidden()
+            ->assertExactJson(['message' => 'この書籍を操作する権限がありません。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+
+        Sanctum::actingAs($owner);
         $this->deleteJson("/api/v1/books/{$book->id}")->assertNoContent();
         $this->assertDatabaseMissing('books', ['id' => $book->id]);
         $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
@@ -160,6 +200,23 @@ class BookApiTest extends TestCase
         $this->deleteJson('/api/v1/books/999')->assertNotFound();
     }
 
+    /** 初期APIトークンの利用と再シードの冪等性を確認する。
+     */
+    public function test_seeded_api_token_creates_for_yamada_and_reseeding_is_idempotent(): void
+    {
+        $this->seed(UserSeeder::class);
+        $this->seed(ApiTokenSeeder::class);
+        $this->assertDatabaseCount('personal_access_tokens', 5);
+
+        $genre = Genre::factory()->create();
+        $response = $this->withToken('yamada-api-token')->postJson('/api/v1/books', $this->bookPayload([$genre->id]))->assertCreated();
+        $yamada = User::query()->where('email', 'yamada@example.com')->firstOrFail();
+        $this->assertDatabaseHas('books', ['id' => $response->json('data.id'), 'user_id' => $yamada->id]);
+
+        $this->seed(ApiTokenSeeder::class);
+        $this->assertDatabaseCount('personal_access_tokens', 5);
+    }
+
     public function test_unknown_api_url_returns_a_generic_not_found_message(): void
     {
         $this->get('/api/v1/unknown')->assertNotFound()->assertExactJson(['message' => 'ページが見つかりません']);
@@ -167,31 +224,13 @@ class BookApiTest extends TestCase
         $this->get('/api/v1/books/999')->assertNotFound()->assertExactJson(['message' => '指定された書籍が見つかりません。']);
     }
 
-    public function test_owner_deleted_after_validation_returns_a_user_id_error(): void
-    {
-        $user = User::factory()->create();
-        $genre = Genre::factory()->create();
-
-        // 入力チェックの後、書籍を保存する前に登録者が削除された状況を再現する
-        Book::creating(function () use ($user): void {
-            User::whereKey($user->id)->delete();
-        });
-
-        try {
-            $this->postJson('/api/v1/books', $this->bookPayload($user->id, [$genre->id]))
-                ->assertUnprocessable()
-                ->assertJsonValidationErrors(['user_id' => '指定された登録者は存在しません。'])
-                ->assertJsonMissingValidationErrors(['genres']);
-            $this->assertDatabaseCount('books', 0);
-        } finally {
-            Book::flushEventListeners();
-        }
-    }
-
-    private function bookPayload(int $userId, array $genres): array
+    /** @param array<int, int> $genres
+     * @return array<string, mixed>
+     */
+    private function bookPayload(array $genres): array
     {
         return [
-            'user_id' => $userId, 'title' => 'API Book', 'author' => 'API Author',
+            'title' => 'API Book', 'author' => 'API Author',
             'isbn' => '9781234567890', 'published_date' => '2024-01-31',
             'description' => 'Description', 'image_url' => null, 'genres' => $genres,
         ];

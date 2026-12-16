@@ -38,7 +38,8 @@ class BookController extends Controller
         try {
             $book = DB::transaction(function () use ($request): Book {
                 $data = $request->validated();
-                $book = Book::create(Arr::except($data, ['genres']));
+                // 登録者はトークンで認証したユーザー
+                $book = $request->user()->books()->create(Arr::except($data, ['genres']));
                 $book->genres()->sync($data['genres']);
 
                 return $book;
@@ -69,7 +70,7 @@ class BookController extends Controller
         try {
             DB::transaction(function () use ($request, $book): void {
                 $data = $request->validated();
-                $book->update(Arr::except($data, ['genres', 'user_id']));
+                $book->update(Arr::except($data, ['genres']));
                 $book->genres()->sync($data['genres']);
             });
         } catch (UniqueConstraintViolationException $exception) {
@@ -83,6 +84,7 @@ class BookController extends Controller
 
     public function destroy(Book $book): Response
     {
+        $this->authorize('delete', $book);
         $book->delete();
 
         return response()->noContent();
@@ -100,16 +102,11 @@ class BookController extends Controller
 
     private function throwMissingReference(QueryException $exception): never
     {
-        // 入力チェックの後に、指定した登録者やジャンルが削除された場合（外部キー制約違反 1452）。
+        // 入力チェックの後に、選択したジャンルが削除された場合（外部キー制約違反 1452）。
         // どの外部キーかは、MySQL のエラーメッセージに含まれる制約名で判定する
-        if (($exception->errorInfo[1] ?? null) === 1452) {
-            if (str_contains($exception->getMessage(), 'books_user_id_foreign')) {
-                throw ValidationException::withMessages(['user_id' => ['指定された登録者は存在しません。']]);
-            }
-
-            if (str_contains($exception->getMessage(), 'book_genre_genre_id_foreign')) {
-                throw ValidationException::withMessages(['genres' => ['選択されたジャンルは存在しません。']]);
-            }
+        if (($exception->errorInfo[1] ?? null) === 1452
+            && str_contains($exception->getMessage(), 'book_genre_genre_id_foreign')) {
+            throw ValidationException::withMessages(['genres' => ['選択されたジャンルは存在しません。']]);
         }
 
         throw $exception;

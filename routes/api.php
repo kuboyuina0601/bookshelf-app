@@ -15,6 +15,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
-    Route::apiResource('books', BookController::class)->except('update');
-    Route::put('books/{book}', [BookController::class, 'update'])->name('books.update');
+    // 読み取りは認証なし
+    Route::apiResource('books', BookController::class)->only(['index', 'show']);
+
+    // 書き込みは Sanctum のトークン認証が必要（更新・削除は所有者のみ）
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::post('books', [BookController::class, 'store'])->name('books.store');
+        Route::put('books/{book}', [BookController::class, 'update'])->name('books.update');
+        Route::delete('books/{book}', [BookController::class, 'destroy'])->name('books.destroy');
+    });
 });
