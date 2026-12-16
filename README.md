@@ -114,6 +114,12 @@ DB_USERNAME=sail
 DB_PASSWORD=password
 ```
 
+書籍登録画面のISBN検索（Google Books API）を使う場合は、Google Cloud で Books API のAPIキーを作成し、次のように設定します。APIキーがないと、Google Books API の利用上限によって書籍情報を取得できないことがあります。
+
+```bash
+GOOGLE_BOOKS_API_KEY=取得したAPIキー
+```
+
 5. Docker コンテナを起動する
 
 ```bash
