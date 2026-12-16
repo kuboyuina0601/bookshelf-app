@@ -27,7 +27,7 @@ class ReviewFactory extends Factory
             'user_id' => User::factory(),
             'book_id' => Book::factory(),
             'rating' => fake()->numberBetween(1, 5),
-            'comment' => fn (array $attributes) => fake()->randomElement(self::COMMENTS[(int) $attributes['rating']] ?? [null]),
+            'comment' => fn (array $attributes) => fake()->randomElement(self::COMMENTS[(int) $attributes['rating']]),
         ];
     }
 

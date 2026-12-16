@@ -13,7 +13,7 @@ abstract class ReviewRequest extends FormRequest
     {
         return [
             'rating' => ['bail', 'required', 'integer', 'between:1,5'],
-            'comment' => ['bail', 'nullable', 'string', 'max:1000'],
+            'comment' => ['bail', 'required', 'string', 'max:1000'],
         ];
     }
 
@@ -24,6 +24,7 @@ abstract class ReviewRequest extends FormRequest
             'rating.integer' => '評価は整数で指定してください。',
             'rating.between' => '評価は1から5の間で指定してください。',
             'comment.string' => 'コメントは文字列で入力してください。',
+            'comment.required' => 'コメントは必須です。',
             'comment.max' => 'コメントは1000文字以内で入力してください。',
         ];
     }
