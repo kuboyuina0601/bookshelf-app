@@ -2,20 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReadingReportService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ReportController extends Controller
 {
-    /** 仮実装。応用機能の実装ステップで置き換える。 */
-    public function index(): View
+    /**
+     * ログインユーザーのマイ読書レポートを表示する。
+     */
+    public function index(Request $request, ReadingReportService $service): View
     {
-        return view('reports.index', [
-            'stats' => [
-                'summary' => ['total_reviews' => 0, 'books_read' => 0, 'average_rating' => 0],
-                'rating_distribution' => collect([0, 0, 0, 0, 0]),
-                'top_rated_books' => [],
-                'genre_ratings' => [],
-            ],
-        ]);
+        return view('reports.index', ['stats' => $service->build($request->user())]);
     }
 }
