@@ -18,17 +18,52 @@ class BookController extends Controller
 {
     public function index(Request $request): View
     {
+        ['keyword' => $keyword, 'genreId' => $genreId, 'sort' => $sort] = $this->normaliseListParameters($request);
+
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
-            ->orderByDesc('created_at')
-            ->orderBy('id')
-            ->paginate(10);
+            ->withCount('reviews')
+            ->searchKeyword($keyword)
+            ->inGenre($genreId)
+            ->sortBy($sort)
+            ->paginate(10)
+            ->withQueryString();
 
         if ($books->currentPage() > $books->lastPage()) {
             abort(404);
         }
 
-        return view('books.index', compact('books'));
+        return view('books.index', ['books' => $books, 'genres' => Genre::orderBy('id')->get()]);
+    }
+
+    /**
+     * 検索条件を型と許可値に合わせて整える。
+     *
+     * 無視した条件はリクエストからも取り除く。検索フォームのBladeが request() の値をそのまま表示し、
+     * ページ送りのリンクも現在のクエリ文字列を引き継ぐため、配列などの不正な値を残さないようにする。
+     *
+     * @return array{keyword: ?string, genreId: ?int, sort: string}
+     */
+    private function normaliseListParameters(Request $request): array
+    {
+        $keyword = $request->query('keyword');
+        $keyword = is_string($keyword) && mb_strlen($keyword) <= 255 ? trim($keyword) : null;
+        $keyword = $keyword === '' ? null : $keyword;
+
+        $genre = $request->query('genre');
+        $normalisedGenre = is_string($genre) && ctype_digit($genre) ? ltrim($genre, '0') : '';
+        $genreId = $normalisedGenre !== '' && filter_var($normalisedGenre, FILTER_VALIDATE_INT) !== false
+            ? (int) $normalisedGenre : null;
+
+        $sort = $request->query('sort');
+        $sort = is_string($sort) && in_array($sort, Book::SORT_OPTIONS, true) ? $sort : 'newest';
+
+        collect(['keyword' => $keyword, 'genre' => $genreId, 'sort' => $sort === $request->query('sort') ? $sort : null])
+            ->filter(fn (mixed $value): bool => $value === null)
+            ->keys()
+            ->each(fn (string $key) => $request->query->remove($key));
+
+        return ['keyword' => $keyword, 'genreId' => $genreId, 'sort' => $sort];
     }
 
     public function create(): View
