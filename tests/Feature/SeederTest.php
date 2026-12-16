@@ -99,7 +99,7 @@ class SeederTest extends TestCase
         $likes = DB::table('review_likes')->count();
 
         $newUser = User::factory()->create();
-        Review::create(['user_id' => $newUser->id, 'book_id' => Book::first()->id, 'rating' => 5]);
+        Review::create(['user_id' => $newUser->id, 'book_id' => Book::first()->id, 'rating' => 5, 'comment' => '追加レビュー']);
         $book = Book::where('isbn', '9784873115658')->firstOrFail();
         $book->genres()->sync(Genre::where('name', 'エッセイ')->pluck('id'));
 

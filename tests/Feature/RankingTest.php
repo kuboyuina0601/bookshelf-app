@@ -59,6 +59,24 @@ class RankingTest extends TestCase
             ->assertSeeInOrder([$firstBook->title, $secondBook->title]);
     }
 
+    public function test_equal_average_ratings_use_review_count_then_book_id(): void
+    {
+        $fewReviews = Book::factory()->create(['title' => 'Ranking Fewer Reviews']);
+        Review::factory()->for($fewReviews)->create(['rating' => 4]);
+        $sameCountLowerId = Book::factory()->create(['title' => 'Ranking Same Count Lower ID']);
+        foreach ([3, 5] as $rating) {
+            Review::factory()->for($sameCountLowerId)->create(['rating' => $rating]);
+        }
+        $sameCountHigherId = Book::factory()->create(['title' => 'Ranking Same Count Higher ID']);
+        foreach ([3, 5] as $rating) {
+            Review::factory()->for($sameCountHigherId)->create(['rating' => $rating]);
+        }
+
+        $this->get('/ranking')->assertOk()->assertSeeInOrder([
+            $sameCountLowerId->title, $sameCountHigherId->title, $fewReviews->title,
+        ]);
+    }
+
     public function test_books_without_reviews_are_not_shown(): void
     {
         Book::factory()->create(['title' => 'Ranking Without Reviews']);

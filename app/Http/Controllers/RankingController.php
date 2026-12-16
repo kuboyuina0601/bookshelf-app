@@ -13,6 +13,7 @@ class RankingController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->orderByDesc('reviews_avg_rating')
+            ->orderByDesc('reviews_count')
             ->orderBy('id')
             ->limit(10)
             ->get();

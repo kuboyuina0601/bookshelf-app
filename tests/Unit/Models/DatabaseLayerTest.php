@@ -103,12 +103,8 @@ class DatabaseLayerTest extends TestCase
         $review = Review::factory()->create(['user_id' => $user->id, 'book_id' => $book->id]);
         $book->genres()->attach($genre);
 
-        try {
-            Review::factory()->create(['user_id' => $user->id, 'book_id' => $book->id]);
-            $this->fail('Duplicate review was accepted.');
-        } catch (UniqueConstraintViolationException) {
-            $this->assertDatabaseCount('reviews', 1);
-        }
+        Review::factory()->create(['user_id' => $user->id, 'book_id' => $book->id]);
+        $this->assertDatabaseCount('reviews', 2);
 
         $user->favoriteBooks()->attach($book);
         try {
@@ -167,7 +163,7 @@ class DatabaseLayerTest extends TestCase
         $this->assertDatabaseHas('genres', ['id' => $genre->id]);
     }
 
-    public function test_deleting_user_with_each_restricted_relationship_is_rejected(): void
+    public function test_deleting_user_cascades_to_owned_and_related_records(): void
     {
         $cases = [
             fn (User $user) => Book::factory()->create(['user_id' => $user->id]),
@@ -180,12 +176,16 @@ class DatabaseLayerTest extends TestCase
             },
         ];
 
+        $user = User::factory()->create();
         foreach ($cases as $createRelationship) {
-            $user = User::factory()->create();
             $createRelationship($user);
-            $this->assertForeignKeyRestricts(fn () => $user->delete());
-            $this->assertDatabaseHas('users', ['id' => $user->id]);
         }
+        $user->delete();
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('books', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('reviews', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('favorites', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('review_likes', ['user_id' => $user->id]);
     }
 
     public function test_book_title_collation_matches_the_keyword_search_contract(): void

@@ -38,11 +38,11 @@ class ReviewTest extends TestCase
         $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => 3, 'comment' => ['x']])
             ->assertSessionHasErrors(['comment' => 'コメントは文字列で入力してください。']);
 
-        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => '5'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => '5', 'comment' => 'Good'])->assertSessionHasNoErrors();
         $this->assertSame('5', DB::table('reviews')->where('book_id', $book->id)->value('rating'));
     }
 
-    public function test_user_can_post_a_review_with_optional_comment(): void
+    public function test_user_can_post_a_review_with_comment(): void
     {
         $user = User::factory()->create();
         $book = Book::factory()->create();
@@ -60,12 +60,23 @@ class ReviewTest extends TestCase
         $this->assertIsInt(Review::firstOrFail()->rating);
 
         $anotherBook = Book::factory()->create();
-        $this->actingAs($user)->post(route('reviews.store', $anotherBook), ['rating' => 3])
+        $this->actingAs($user)->post(route('reviews.store', $anotherBook), ['rating' => 3, 'comment' => 'Another review'])
             ->assertRedirect(route('books.show', $anotherBook));
-        $this->assertDatabaseHas('reviews', ['book_id' => $anotherBook->id, 'comment' => null]);
+        $this->assertDatabaseHas('reviews', ['book_id' => $anotherBook->id, 'comment' => 'Another review']);
     }
 
-    public function test_review_validation_uses_japanese_messages_and_prevents_duplicates(): void
+    public function test_empty_comment_is_rejected_and_nothing_is_saved(): void
+    {
+        $user = User::factory()->create();
+        $book = Book::factory()->create();
+
+        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => 4, 'comment' => ''])
+            ->assertSessionHasErrors(['comment' => 'コメントは必須です。']);
+
+        $this->assertDatabaseCount('reviews', 0);
+    }
+
+    public function test_review_validation_uses_japanese_messages(): void
     {
         $user = User::factory()->create();
         $book = Book::factory()->create();
@@ -83,10 +94,9 @@ class ReviewTest extends TestCase
         $this->actingAs($user)->post($url, ['rating' => 4, 'comment' => str_repeat('a', 1001)])
             ->assertSessionHasErrors(['comment' => 'コメントは1000文字以内で入力してください。']);
 
-        $this->actingAs($user)->post($url, ['rating' => 4])->assertSessionHasNoErrors();
-        $this->actingAs($user)->post($url, ['rating' => 5])
-            ->assertSessionHasErrors(['rating' => 'この書籍にはすでにレビューを投稿しています。']);
-        $this->assertDatabaseCount('reviews', 1);
+        $this->actingAs($user)->post($url, ['rating' => 4, 'comment' => 'First'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post($url, ['rating' => 5, 'comment' => 'Second'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('reviews', 2);
     }
 
     public function test_user_can_review_a_book_they_registered(): void
@@ -94,7 +104,7 @@ class ReviewTest extends TestCase
         $user = User::factory()->create();
         $book = Book::factory()->for($user)->create();
 
-        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => 5])
+        $this->actingAs($user)->post(route('reviews.store', $book), ['rating' => 5, 'comment' => 'My book'])
             ->assertRedirect(route('books.show', $book));
 
         $this->assertDatabaseHas('reviews', ['user_id' => $user->id, 'book_id' => $book->id]);
