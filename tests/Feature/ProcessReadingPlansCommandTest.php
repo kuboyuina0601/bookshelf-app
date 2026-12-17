@@ -26,7 +26,7 @@ class ProcessReadingPlansCommandTest extends TestCase
     /** 失効処理後に各タイミングの通知を送り、対象外計画を変更しない。 */
     public function test_command_expires_plans_and_sends_eligible_reminders(): void
     {
-        Carbon::setTestNow('2026-12-17 00:00:00');
+        Carbon::setTestNow('2026-12-17 20:00:00');
         $user = User::factory()->create();
         $make = fn (string $date, ReadingPlanStatus $status = ReadingPlanStatus::InProgress): ReadingPlan => ReadingPlan::factory()
             ->for($user)->for(Book::factory()->create())->create(['target_date' => $date, 'status' => $status]);
@@ -67,11 +67,11 @@ class ProcessReadingPlansCommandTest extends TestCase
         $this->assertDatabaseCount('notifications', 2);
     }
 
-    /** スケジュールは毎日0時にコマンドを実行する。 */
-    public function test_command_is_scheduled_daily_at_midnight(): void
+    /** スケジュールは毎日20時にコマンドを実行する。 */
+    public function test_command_is_scheduled_daily_at_eight_pm(): void
     {
         $event = collect(app(Schedule::class)->events())->first(fn ($event): bool => str_contains($event->command, 'reading-plans:process'));
         $this->assertNotNull($event);
-        $this->assertSame('0 0 * * *', $event->expression);
+        $this->assertSame('0 20 * * *', $event->expression);
     }
 }
