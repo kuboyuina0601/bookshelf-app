@@ -62,6 +62,25 @@ APIトークン：takahashi-api-token
 | `DELETE` | `/api/v1/books/{book}` | 書籍の削除（APIトークン必須・登録者本人のみ）                      |
 
 - 登録・更新・削除では、`Authorization: Bearer yamada-api-token` のようにヘッダーでAPIトークンを指定してください
+- 公開APIの動作は `tests/Feature/Api/BookApiTest.php` で確認しています（各エンドポイント、トークンなしの401、登録者以外の403、入力エラーの422、存在しない書籍の404）
+
+## 外部API（Google Books API）
+
+書籍登録画面の「ISBN書籍情報自動入力」で、[Google Books API](https://developers.google.com/books) を使用しています。
+
+| 項目             | 内容                                                                                   |
+| :--------------- | :------------------------------------------------------------------------------------- |
+| 呼び出し元       | 書籍登録画面 → `GET /books/isbn/{isbn}`（ログイン必須）                                |
+| 使用するAPI      | `GET https://www.googleapis.com/books/v1/volumes?q=isbn:{ISBN}`                        |
+| 取得する情報     | タイトル、著者（複数の場合は「, 」区切り）、出版日、説明、表紙画像URL（httpsに変換）   |
+| APIキー          | `.env` の `GOOGLE_BOOKS_API_KEY`（未設定でも動作するが、利用上限に達しやすい）         |
+| 実装             | `app/Services/GoogleBooksService.php`、`app/Http/Controllers/BookIsbnController.php` |
+
+- 出版日が年だけ・年月だけの場合は、出版日を空欄にします
+- エラー時の応答は次のとおりです
+  - ISBNが13桁の数字でない：422「ISBNは13桁の数字で入力してください。」
+  - 該当する書籍がない：404「該当する書籍が見つかりませんでした。」
+  - Google Books APIへの接続失敗・エラー応答：502「書籍情報を取得できませんでした。時間をおいて再度お試しください。」
 
 ## 環境構築手順
 
